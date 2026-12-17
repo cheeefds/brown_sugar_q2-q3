@@ -560,7 +560,7 @@
       <div class="flow">${C.q2flow.map(([t, d]) => `<div><b>${t}</b><p>${d}</p></div>`).join("")}</div>
       <p>${C.q2flowNote}</p>
       <h5>${term("thr", "正常範圍（門檻）")}怎麼算</h5>
-      <ol>${C.q2threshold.map((s) => `<li>${s}</li>`).join("")}</ol>
+      <div id="q2-mahal"></div>
       <p>${C.q2whyOof}</p>
       <p class="note">5 次重新訓練的門檻（由 per_sample_results.csv 讀出）：${thrs.map((v) => v.toFixed(2)).join("、")}。</p>
       <h5>範圍計算範例（報告 3.6 節：門檻 4.21 那一次訓練）</h5>
@@ -573,6 +573,12 @@
       <p class="note">± 後面是 5 次重新訓練之間的差異。被標偏遠約 5% 是設計使然（門檻取第 95 百分位）；偏遠者每次只有約 4 條（主要是 W 和 M8），猜對率只略低且很不穩定。</p>
       <h5>有沒有作弊（${term("leak", "資料洩漏")}檢查）</h5>
       <div class="table-wrap"><table class="data"><tr><th>檢查項目</th><th>結果</th></tr>${C.q2leak.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</table></div>`;
+    // 門檻怎麼算：5 步動畫取代條列文字；說明文字仍是 C.q2threshold，門檻與考題條數取自專案資料
+    window.MahalAnim($("#q2-mahal"), {
+      steps: C.q2threshold.map((t) => t.split("：")),
+      thr: thrs,
+      n: oof["OOF 條數/seed"],
+    });
 
     $("#q2-scope").innerHTML = `
       <h5>可以說 / 不能說</h5>

@@ -531,6 +531,11 @@
       }, delay + k * step));
     };
     rows.forEach(reset);
+    $("#u-replay").onclick = () => {
+      io.disconnect();
+      rows.forEach((r) => { r.querySelectorAll(".vbar span").forEach((x) => { x.style.width = x.dataset.w; }); reset(r); });
+      rows.forEach((r, k) => run(r, 200 + k * 160));
+    };
     const io = new IntersectionObserver((ents) => ents.forEach((en) => {
       if (!en.isIntersecting) return;
       io.unobserve(en.target);
@@ -556,7 +561,7 @@
 
     // U 一覽
     const board = $("#u-board");
-    board.innerHTML = `<div class="u-board-head"><span></span><span>U → 判給</span><span>45 票的分布</span><span>${term("ratio", "距離 ÷ 門檻")}（1 以上＝偏遠）</span><span></span></div>`;
+    board.innerHTML = `<div class="u-board-head"><span></span><span>U → 判給</span><span>45 票的分布 <button type="button" class="replay" id="u-replay">↻ 重新開票</button></span><span>${term("ratio", "距離 ÷ 門檻")}（1 以上＝偏遠）</span><span></span></div>`;
     C.q2tiers.forEach((t) => {
       const tier = el("div", { class: `tier ${t.key}` }, `<div class="tier-head"><span class="bar"></span><b>${t.label}</b><span>${t.desc}</span></div>`);
       const rows = el("div", { class: "urows" });

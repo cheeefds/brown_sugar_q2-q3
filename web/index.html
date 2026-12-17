@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="黑糖同步螢光光譜：Q2 未知黑糖歸屬判定、Q3 條件式 latent diffusion 生成，可在瀏覽器直接試用。">
+<title>黑糖同步螢光光譜：Q2 未知黑糖歸屬 · Q3 條件式生成</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%228%22 fill=%22%2321918c%22/%3E%3Ccircle cx=%228%22 cy=%228%22 r=%224%22 fill=%22%23fde725%22/%3E%3C/svg%3E">
+</head>
+<body>
+<div class="backdrop" id="backdrop" aria-hidden="true"></div>
+
+<header class="topbar">
+  <a class="brand" href="#tools"><span class="brand-mark" aria-hidden="true"></span>黑糖光譜 <em>Q2 · Q3</em></a>
+  <nav>
+    <a href="#tools">生成與判定</a>
+    <a href="#q2">Q2 報告</a>
+    <a href="#q3">Q3 報告</a>
+    <a href="#glossary">名詞解釋</a>
+  </nav>
+</header>
+
+<!-- ============================================================ 工具 -->
+<section id="tools" class="tools">
+  <div class="wrap">
+    <div class="tools-head">
+      <p class="eyebrow">動手試 · 網頁裡直接跑訓練好的模型</p>
+      <h1>輸入條件<span class="arrow">→</span>生成光譜；<br class="br-md">丟進未知黑糖<span class="arrow">→</span>認出最像誰</h1>
+      <p class="lead">兩個工具都用專案裡的模型權重在瀏覽器計算，結果已和 Python 原程式逐項比對過（<a href="#verify">怎麼驗證的</a>）。</p>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-q3" aria-selected="true" aria-controls="panel-q3"><b>Q3</b> 生成光譜 <small>gen_spectrum.py</small></button>
+      <button role="tab" id="tab-q2" aria-selected="false" aria-controls="panel-q2"><b>Q2</b> 判定未知黑糖 <small>predict_u.py</small></button>
+    </div>
+
+    <!-- ---------------- Q3 生成 -->
+    <div class="panel" id="panel-q3" role="tabpanel" aria-labelledby="tab-q3">
+      <div class="ctrl">
+        <div class="step">
+          <h3><i>1</i>選模型</h3>
+          <div class="seg" id="q3-models"></div>
+          <p class="hint" id="q3-model-hint"></p>
+        </div>
+        <div class="step">
+          <h3><i>2</i>選條件 <span class="sub">點產品＝套用它的成分條件</span></h3>
+          <div id="q3-products" class="chips-groups"></div>
+          <details class="adv">
+            <summary>自己調條件（進階）</summary>
+            <div id="q3-conds" class="cond-grid"></div>
+          </details>
+          <p class="status" id="q3-status"></p>
+        </div>
+        <div class="step">
+          <h3><i>3</i>生成</h3>
+          <div class="gen-row">
+            <label class="seed">seed <input id="q3-seed" type="number" min="0" max="999999" step="1"></label>
+            <button class="ghost" id="q3-dice" title="換一個 seed">換 seed</button>
+            <button class="primary" id="q3-go">生成光譜</button>
+          </div>
+          <p class="hint">同一個 seed 在網頁上每次都得到同一張；網頁的亂數和 Python（torch）不同，所以和 <code>gen_spectrum.py --seed</code> 同號碼的圖不會一樣，但模型與取樣步驟相同。</p>
+        </div>
+      </div>
+
+      <div class="viz">
+        <div class="viz-head">
+          <p class="viz-title" id="q3-title">選好條件後按「生成光譜」</p>
+          <p class="viz-sub" id="q3-sub">x 軸 = 激發波長 Ex，y 軸 = Δλ，顏色 = 前處理後強度 log(1+x)/最大值（0–1）</p>
+        </div>
+        <div class="maps">
+          <figure class="map">
+            <figcaption><span id="q3-gen-cap">生成（單一條）</span><span class="tick" id="q3-step"></span></figcaption>
+            <div class="heat" id="heat-gen"></div>
+          </figure>
+          <figure class="map">
+            <figcaption id="q3-real-cap">真實平均</figcaption>
+            <div class="heat" id="heat-real"></div>
+          </figure>
+        </div>
+        <div class="colorbar"><span>0</span><canvas id="cbar" width="256" height="1"></canvas><span>1.0</span><em>白線：等高線 0.1、0.2 … 0.9（和報告圖同一組位置）</em></div>
+        <p class="readout" id="q3-readout">滑鼠移到圖上可讀數值</p>
+
+        <section class="errbox" id="q3-err" hidden>
+          <div class="err-head">
+            <h4>誤差比對 <span id="q3-err-what"></span></h4>
+            <div class="seg" id="q3-cmp"></div>
+          </div>
+          <div class="err-grid">
+            <figure class="map">
+              <figcaption><span>① 差在哪裡：生成 − 真實平均</span></figcaption>
+              <div class="heat" id="heat-diff"></div>
+              <div class="colorbar diverge"><span>−0.2 生成偏低</span><canvas id="cbar-diff" width="256" height="1"></canvas><span>+0.2 生成偏高</span></div>
+            </figure>
+            <div class="err-side">
+              <div class="err-block" id="q3-err-mse"></div>
+              <div class="err-block" id="q3-err-rank"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ---------------- Q2 判定 -->
+    <div class="panel" id="panel-q2" role="tabpanel" aria-labelledby="tab-q2" hidden>
+      <div class="ctrl">
+        <div class="step">
+          <h3><i>1</i>選範例，或上傳自己的檔</h3>
+          <p class="hint">範例＝<code>data/光譜檔.xlsx</code> 裡真正的未知黑糖 U1–U8（每個 3 包），可複選。</p>
+          <div class="chips" id="q2-examples"></div>
+          <div class="drop" id="q2-drop" tabindex="0" role="button" aria-label="上傳 xlsx">
+            <input type="file" id="q2-file" accept=".xlsx,.xls" hidden>
+            <b>上傳 xlsx</b><span>或把檔案拖到這裡</span>
+            <span class="file-name" id="q2-file-name"></span>
+          </div>
+          <p class="hint dl"><a href="examples/Q2_範例_U1-U8.xlsx" download>下載範例檔 Q2_範例_U1-U8.xlsx</a>：照這個格式把新樣品的欄換進去就能用。</p>
+          <details class="adv">
+            <summary>檔案格式長什麼樣</summary>
+            <div class="sheet-demo" aria-hidden="true">
+              <div class="sd-grid">
+                <span class="h">Ex</span><span class="h">N1-1</span><span class="h">N1-2</span><span class="h">N1-3</span>
+                <span>200</span><span>12.3</span><span>11.8</span><span>12.9</span>
+                <span>202</span><span>13.1</span><span>12.6</span><span>13.4</span>
+                <span>…</span><span>…</span><span>…</span><span>…</span>
+                <span>550</span><span>0.8</span><span>0.7</span><span>0.9</span>
+              </div>
+              <div class="sd-tabs"><span class="on">Δλ = 20</span><span>Δλ = 30</span><span>…</span><span>Δλ = 220</span></div>
+            </div>
+            <ul class="fmt">
+              <li>每個工作表一個 Δλ（名稱含「Δλ = 數字」，20–220 共 21 個）；每列一個 Ex（200–550，每 2 nm，共 176 列）。</li>
+              <li>第一欄是 Ex，之後每欄一條光譜；每個工作表的樣品欄名稱與順序要一樣。</li>
+              <li>同一樣品的多包寫成「名稱-包號」（N1-1、N1-2…），會合併成一個樣品投票。上表數字只是示意格式。</li>
+            </ul>
+          </details>
+        </div>
+        <div class="step">
+          <h3><i>2</i>判定</h3>
+          <button class="primary" id="q2-go">開始判定</button>
+          <p class="hint" id="q2-load-hint">第一次判定會載入 15 個 AE 模型（約 20 MB），之後就很快。</p>
+        </div>
+      </div>
+      <div class="viz">
+        <div id="q2-out" class="q2-out">
+          <div class="empty">
+            <p class="empty-big">每個樣品會得到三個答案</p>
+            <ol class="three">
+              <li><b>最像哪個已知產品</b><span>45 票多數決（3 包 × 3 折 × 5 次重新訓練）</span></li>
+              <li><b>離它多遠</b><span>距離 ÷ 門檻，超過 1 標「偏遠」</span></li>
+              <li><b>程式熟不熟這條光譜</b><span>重建誤差 ÷ 門檻，超過 1 位置較不可信</span></li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="dusk" id="dusk" aria-hidden="true"><span class="cue">往下看報告<i></i></span></div>
+
+<!-- ============================================================ Q2 報告 -->
+<section id="q2" class="report">
+  <div class="wrap">
+    <header class="sec-head">
+      <p class="eyebrow">Q2 · 報告 Q2_U群集歸屬分析報告.docx（2026-12-10）</p>
+      <h2>未知黑糖 U1–U8，各自最像哪個已知產品？</h2>
+      <p class="oneline">每個 U 都判給最像的已知產品。<b>U8 → R、U3 → V1 最有把握</b>，U6 → V1 也算穩定；U2 → M1 很穩定但略為偏遠；<b>U7 最像 C3，但明顯偏遠，可能是 C 組附近的新產品</b>；U1、U4、U5 的票分散在兩三個產品之間，無法確定。</p>
+    </header>
+
+    <div class="three-cards" id="q2-cards"></div>
+
+    <h3 class="block-title">U1–U8 一覽 <span>資料：output/u_assign.csv、per_sample_results.csv</span></h3>
+    <div class="u-board" id="u-board"></div>
+    <p class="note">點一列看 3 包各自的結果與報告建議的寫法。長條＝45 票的分布，顏色＝產品所屬組別（與報告圖同色）。</p>
+
+    <h3 class="block-title">報告原圖</h3>
+    <div class="figs" id="q2-figs"></div>
+
+    <details class="more">
+      <summary><span>方法：怎麼判、門檻怎麼訂</span><em>白話版流程、正常範圍、驗證、資料洩漏檢查</em></summary>
+      <div class="more-body" id="q2-method"></div>
+    </details>
+    <details class="more">
+      <summary><span>結論能說到哪裡</span><em>可以說 / 不能說、限制、後續</em></summary>
+      <div class="more-body" id="q2-scope"></div>
+    </details>
+  </div>
+</section>
+
+<!-- ============================================================ Q3 報告 -->
+<section id="q3" class="report alt">
+  <div class="wrap">
+    <header class="sec-head">
+      <p class="eyebrow">Q3 · 報告 Q3_diffusion_analysis_report.docx（2026-12-11 更新）</p>
+      <h2>輸入成分條件，生成的光譜像不像真的？</h2>
+      <p class="oneline">報告建議：<b>以 balanced（7 欄）為主要模型</b>，它在樣本少的條件上仍最好；<b>需要分開 C 組時改用 refined_v2</b>，它只在 C 組加欄位，W、Y 的誤差比 14 欄的 more_detailed 小很多。</p>
+    </header>
+
+    <div class="three-cards" id="q3-cards"></div>
+
+    <div class="split">
+      <figure class="fig">
+        <img src="img/q3_architecture.png" alt="模型架構：AE 把光譜壓成 32 維 latent，diffusion 在 latent 空間學條件到 latent 的對應，生成時由 AE decoder 還原光譜">
+        <figcaption><b>模型架構</b>（報告 2.1 節）</figcaption>
+      </figure>
+      <div class="split-text">
+        <h4>兩層模型</h4>
+        <ol class="howto">
+          <li><span class="t" data-g="ae">AutoEncoder</span> 把一整張光譜（21 個 Δλ × 176 個 Ex）壓成 32 個數字（<span class="t" data-g="latent">latent</span>）。</li>
+          <li><span class="t" data-g="diffusion">Diffusion</span> 在 32 維 latent 空間學「成分條件 → latent」。</li>
+          <li>生成時先由 diffusion 產生 latent，再由 AE 的 decoder 還原成光譜。資料量少，所以在 latent 空間做（<span class="t" data-g="ldm">latent diffusion</span>）。</li>
+        </ol>
+      </div>
+    </div>
+
+    <h3 class="block-title">條件分得越細，樣本少的條件越差 <span>光譜MSE_生成，資料：各模型 analysis_table.csv</span></h3>
+    <div class="dotplot" id="q3-dot"></div>
+    <p class="note" id="q3-dot-note"></p>
+
+    <h3 class="block-title">各模型整體比較 <span>由 analysis_table.csv 計算（報告表 3.1）</span></h3>
+    <div class="table-wrap" id="q3-overall"></div>
+    <p class="note">整體落在正確群比例＝各條件的平均；組數越多越難，所以這欄只能當參考。比較時以光譜MSE_生成為主。</p>
+
+    <h3 class="block-title">報告原圖</h3>
+    <div class="figs" id="q3-figs"></div>
+
+    <details class="more">
+      <summary><span>C 組拆分的細節</span><em>報告 3.5、3.6 節的表</em></summary>
+      <div class="more-body" id="q3-csplit"></div>
+    </details>
+    <details class="more">
+      <summary><span>限制與建議</span><em>報告第 4、5 節</em></summary>
+      <div class="more-body" id="q3-limits"></div>
+    </details>
+  </div>
+</section>
+
+<!-- ============================================================ 名詞 -->
+<section id="glossary" class="report glossary">
+  <div class="wrap">
+    <header class="sec-head">
+      <p class="eyebrow">名詞解釋</p>
+      <h2>看不懂的字，來這裡查</h2>
+      <p class="oneline">內文裡<span class="t demo">有虛線底</span>的字，滑過或點一下也會跳出解釋。解釋取自兩份報告的「名詞白話說明」與指標說明。</p>
+    </header>
+    <div class="gloss-cols" id="gloss"></div>
+  </div>
+</section>
+
+<footer class="foot" id="verify">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <h4>網頁上的計算怎麼驗證</h4>
+        <p><code>web/build/export_web_data.py</code> 把 <code>.pt</code> 權重、CSV 與圖原樣匯出；<code>web/build/verify_engine.mjs</code> 拿網頁的計算程式和 Python 原程式比對：</p>
+        <ul>
+          <li>Q3：同一組固定雜訊下，網頁和 <code>sample_latents + decode</code> 的光譜最大差約 1e-7。</li>
+          <li>Q2：U1–U8 共 360 次判定（24 條 × 15 個 run）的判給產品全部相同，最終表與 <code>u_assign.csv</code> 一致。</li>
+          <li>範例 xlsx 讀出的強度和 <code>data/光譜檔.xlsx</code> 逐點相同。</li>
+        </ul>
+      </div>
+      <div>
+        <h4>資料與圖的來源</h4>
+        <ul>
+          <li>報告：<code>reports/Q2_U群集歸屬分析報告.docx</code>、<code>Q2_解讀.md</code>、<code>Q3_diffusion_analysis_report.docx</code></li>
+          <li>Q2：<code>q2_u_assign/output/</code>（predictor.pt、u_assign.csv、per_sample_results.csv、validation_oof.csv、png）</li>
+          <li>Q3：<code>q3_diffusion/models/</code>（diffusion_latent.pt、ae/q1_ae_full.pt、analysis_table.csv、png）</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<div class="pop" id="pop" role="tooltip" hidden></div>
+<dialog id="lightbox"><button class="lb-close" aria-label="關閉">關閉</button><img alt=""><p></p></dialog>
+
+<script src="js/engine.js"></script>
+<script src="data/q3.js"></script>
+<script src="data/q2_examples.js"></script>
+<script src="data/report.js"></script>
+<script src="js/content.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

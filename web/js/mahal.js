@@ -13,7 +13,7 @@ window.MahalAnim = function (host, opt) {
   host.innerHTML = `
     <div class="mh-tabs" role="tablist">${opt.steps.map((s, k) => `<button role="tab" type="button">${k + 1} ${s[0]}</button>`).join("")}</div>
     <svg class="mh-st" viewBox="0 0 600 400" role="img" aria-label="門檻計算的步驟動畫"></svg>
-    <div class="mh-cap"><div class="mh-num">1</div><div><h6></h6><p></p></div></div>
+    <div class="mh-cap"><div class="mh-num">1</div><div class="mh-txt">${opt.steps.map((s) => `<div><h6>${s[0]}</h6><p>${s[1]}</p></div>`).join("")}</div></div>
     <div class="mh-ctl"><button type="button" data-k="prev" aria-label="上一步">◀</button><button type="button" data-k="play" class="pri"></button><button type="button" data-k="next" aria-label="下一步">▶</button><button type="button" data-k="again">重播這步</button></div>
     <p class="note">示意圖：真實判定空間是 3 維、25 個產品，這裡畫成 2 維、5 個產品（A–E）；點的位置與第 4 步 ${N} 個點的分佈是示意，5 個門檻是專案實際數值。</p>`;
   const S = host.querySelector("svg"), tabs = [...host.querySelectorAll(".mh-tabs button")];
@@ -160,7 +160,8 @@ window.MahalAnim = function (host, opt) {
     timers.forEach(clearTimeout); timers = []; clearTimeout(next);
     i = (n + 5) % 5; S.textContent = ""; steps[i]();
     tabs.forEach((b, k) => { b.classList.toggle("on", k === i); b.setAttribute("aria-selected", k === i); });
-    q(".mh-num").textContent = i + 1; q(".mh-cap h6").textContent = opt.steps[i][0]; q(".mh-cap p").textContent = opt.steps[i][1];
+    q(".mh-num").textContent = i + 1;
+    host.querySelectorAll(".mh-txt > div").forEach((d, k) => d.classList.toggle("on", k === i));
     if (auto && seen) next = setTimeout(() => go(i + 1), dur[i] + 2500);
   }
   tabs.forEach((b, k) => (b.onclick = () => go(k)));

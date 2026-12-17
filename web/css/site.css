@@ -522,6 +522,10 @@ details[open].adv summary::before, details.more[open] > summary span::before { t
 .mh-num { font: 700 40px/1 var(--mono); color: var(--accent); }
 .mh-cap h6 { margin: 0; font: 700 18px/1.35 var(--display); }
 .mh-cap p { margin: 2px 0 0; }
+/* 5 步說明疊在同一格，高度固定取最長那步，換步時下方不會跳動 */
+.mh-txt { display: grid; }
+.mh-txt > div { grid-area: 1 / 1; visibility: hidden; }
+.mh-txt > div.on { visibility: visible; }
 .mh-ctl { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 .mh-ctl button {
   min-height: 40px; min-width: 44px; padding: 0 14px; border: 1.5px solid var(--accent); border-radius: var(--r-s);

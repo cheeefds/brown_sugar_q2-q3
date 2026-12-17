@@ -224,6 +224,9 @@ def export_report():
         u_spec=csv_records(out / "u_assign_per_spectrum.csv"),
         oof=csv_records(out / "validation_oof.csv"),
         u_votes={p: {k: int(v) for k, v in d.items()} for p, d in votes.items()},
+        # 每個 U 的 45 票，依訓練次序（fold、seed）與光譜排好：[fold, seed, 光譜, 判給]，網頁開票動畫照這個順序
+        u_vote_seq={p: [[int(r.fold), int(r.seed), r.spectrum, r.decision] for r in g.sort_values(["fold", "seed", "spectrum"]).itertuples()]
+                    for p, g in sub.groupby("product")},
         thr_by_seed={int(k): float(v) for k, v in thr.items()},
         q3={m: csv_records(ROOT / "q3_diffusion" / "models" / m / "analysis_table.csv")
             for m in ["balanced", "balanced_seed1", "detailed", "more_detailed", "refined_v2", "refined_v2_seed1"]},

@@ -534,3 +534,11 @@ details[open].adv summary::before, details.more[open] > summary span::before { t
   .mh-tabs button { flex: 1 1 30%; font-size: 13.5px; }
   .mh-st text { font-size: 21px; }
 }
+
+/* ---------------------------------------------------------------- U 一覽開票動畫（voteAnim） */
+.u-votes .vbar span { transition: width .16s ease-out, color .3s; }
+.urow.counting .u-votes .vbar span { color: transparent; }
+.urow.counting .u-to { opacity: .22; transform: scale(.96); }
+.urow .u-to { transition: opacity .35s, transform .55s var(--spring); transform-origin: left center; }
+.urow.decided .u-to { transform: scale(1.12); }
+.urow.counting .u-votes .cap { color: var(--accent); }

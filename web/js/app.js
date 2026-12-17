@@ -502,6 +502,44 @@
   }
 
   // ================================================================ Q2 報告
+  // U 一覽的開票動畫：捲到時，45 票照真實順序（第 1–15 次訓練 × 3 包，report.js 的 u_vote_seq）一票一票投進色條，開完才亮出結果
+  function voteAnim(board) {
+    if (!("IntersectionObserver" in window) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const rows = [...board.querySelectorAll(".urow")];
+    const reset = (row) => {
+      row.classList.add("counting");
+      row.querySelectorAll(".vbar span").forEach((x) => { x.dataset.w = x.style.width; x.style.width = "0%"; });
+      const cap = row.querySelector(".u-votes .cap");
+      cap.dataset.t = cap.dataset.t || cap.textContent;
+      cap.textContent = `開票 0 / ${row._vote.total}`;
+    };
+    const run = (row, delay) => {
+      const { seq, total } = row._vote, cap = row.querySelector(".u-votes .cap"), cnt = {};
+      const seg = Object.fromEntries([...row.querySelectorAll(".vbar span")].map((x) => [x.dataset.p, x]));
+      const step = Math.max(18, 1400 / seq.length);
+      seq.forEach(([fold, seed, , p], k) => setTimeout(() => {
+        cnt[p] = (cnt[p] || 0) + 1;
+        seg[p].style.width = `${(cnt[p] / total) * 100}%`;
+        cap.textContent = `開票 ${k + 1} / ${total} · 第 ${(fold - 1) * 5 + seed + 1} 次訓練`;
+        if (k === seq.length - 1) setTimeout(() => {
+          Object.values(seg).forEach((x) => { x.style.width = x.dataset.w; });
+          cap.textContent = cap.dataset.t;
+          row.classList.remove("counting");
+          row.classList.add("decided");
+          setTimeout(() => row.classList.remove("decided"), 700);
+        }, 250);
+      }, delay + k * step));
+    };
+    rows.forEach(reset);
+    const io = new IntersectionObserver((ents) => ents.forEach((en) => {
+      if (!en.isIntersecting) return;
+      io.unobserve(en.target);
+      const sib = [...en.target.parentElement.children];
+      run(en.target, 250 + sib.indexOf(en.target) * 220);
+    }), { threshold: 0.6 });
+    rows.forEach((r) => io.observe(r));
+  }
+
   function q2Report() {
     const oof = R.oof[0], ua = (u) => R.u_assign.find((r) => r["產品"] === u);
     const u8 = ua("U8"), u3 = ua("U3"), u6 = ua("U6"), u7 = ua("U7");
@@ -531,7 +569,7 @@
         row.innerHTML = `<button aria-expanded="false">
             <span class="u-id">${u}</span>
             <span class="u-to">→ ${a["最終歸屬"]}<small>${a["所屬組別"]} 組 · 第二近 ${a["第二近群"]}</small></span>
-            <span class="u-votes"><div class="vbar">${ent.map(([p, c]) => `<span style="width:${(c / total) * 100}%;background:${productColor(p, names)}">${c / total >= 0.1 ? `${p} ${pct(c / total)}` : ""}</span>`).join("")}</div>
+            <span class="u-votes"><div class="vbar">${ent.map(([p, c]) => `<span data-p="${p}" style="width:${(c / total) * 100}%;background:${productColor(p, names)}">${c / total >= 0.1 ? `${p} ${pct(c / total)}` : ""}</span>`).join("")}</div>
               <div class="cap">${total} 票 · 3 包：${a["各包最終判定"]}</div></span>
             <span class="u-dist"><div class="track"><span class="one"></span><span class="dot" style="left:${(Math.min(dr, 2) / 2) * 100}%;background:${far ? "var(--warn)" : "var(--ok)"}"></span></div>
               <div class="lab"><span class="${far ? "far" : ""}">${f2(dr)} ${far ? "偏遠" : "在範圍內"}</span><span>重建 ${f2(a["重建誤差/門檻 中位數"])}</span></div></span>
@@ -542,6 +580,7 @@
             </table></div></div></div>`;
         const btn = row.querySelector("button");
         btn.onclick = (e) => { if (e.target.closest(".t")) return; const o = row.classList.toggle("open"); btn.setAttribute("aria-expanded", o); };
+        row._vote = { seq: R.u_vote_seq[u], total };
         rows.append(row);
       });
       tier.append(rows);
@@ -550,6 +589,7 @@
     const r3 = ua("R");
     board.append(el("p", { class: "note" }, `對照組 ${term("r3", "R3")}：${pct(r3["投票一致率"])} 判回 ${r3["最終歸屬"]}，距離÷門檻 ${f2(r3["距離/門檻 中位數"])}（在範圍內），代表方法能把同產品的光譜歸對；它的重建誤差是門檻的 ${f2(r3["重建誤差/門檻 中位數"])} 倍，和 q1_anomaly_ae.py 判它為異常一致。`));
 
+    voteAnim(board);
     renderFigs($("#q2-figs"), C.q2figs);
 
     // 方法

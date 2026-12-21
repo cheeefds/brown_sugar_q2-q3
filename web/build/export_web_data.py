@@ -31,7 +31,7 @@ sys.path.insert(0, str(ROOT / "q3_diffusion"))
 sys.path.insert(0, str(ROOT / "q2_u_assign"))
 
 import train_diffusion as td                                    # noqa: E402  也會把 q1_anomaly 加進路徑
-import train as diffusion                                       # noqa: E402
+import diffusion                                                # noqa: E402
 from q1_anomaly_ae import load_raw, make_transform              # noqa: E402
 from predict_u import read_spectra, parse_names, predict        # noqa: E402
 from q2_u_assign import u_tables                                # noqa: E402
